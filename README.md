@@ -6,13 +6,13 @@ An MCP server for Apple Health data. Reads daily health metrics and workouts exp
 
 - **MCP Server**: 3 tools for querying Apple Health data from Claude Code or any MCP client
 - **No API keys needed**: Reads local CSV files exported by Health Auto Export to iCloud Drive
-- **Comprehensive**: Steps, HR, HRV, SpO2, sleep stages, body composition, workouts
+- **Comprehensive**: Steps, HR, HRV, SpO2, sleep stages, body composition, nutrition, workouts
 
 ## MCP Tools
 
 | Tool | Description |
 |------|-------------|
-| `apple_health_daily` | Daily summary: steps, energy, HR, HRV, sleep stages, body comp, workouts |
+| `apple_health_daily` | Daily summary: steps, energy, HR, HRV, sleep stages, body comp, nutrition, workouts |
 | `apple_health_workouts` | Workout sessions for a date (type, duration, HR, calories, distance) |
 | `apple_health_trends` | Multi-day trends for steps, HR, HRV, sleep, weight |
 
@@ -89,6 +89,12 @@ By default, output uses imperial field names (`weight`, `distance_mi`, `active_e
   }
 }
 ```
+
+### Nutrition
+
+The daily summary includes a `nutrition` block with daily totals for dietary energy, macros (protein/carbs/fat with saturated/mono/poly breakdown), fiber, sugar, key minerals (sodium, potassium, calcium, iron), vitamin C, caffeine, water, and alcohol. Fields you don't log are returned as `null`. Dietary energy uses `dietary_energy_kj` under `UNITS=metric` and `dietary_energy_kcal` otherwise; all other fields use grams/mg/mL universally.
+
+Nutrition data only appears in the export if it's been written to Apple Health. Most third-party trackers (MyFitnessPal, Cronometer, Lifesum, etc.) write to HealthKit when their "Apple Health sync" permission is enabled. If your `nutrition` block is all-null on a day you logged food, check the tracker's Health permissions and the Health Auto Export configuration to ensure nutrition categories are enabled.
 
 ## Data Format
 

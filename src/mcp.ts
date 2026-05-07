@@ -72,6 +72,25 @@ interface DailyMetrics {
   sleep_core: number;
   sleep_awake: number;
   sleep_inbed: number;
+  // Nutrition (daily totals; 0 if not logged for that day)
+  dietary_energy: number;    // kcal canonical
+  protein: number;           // g
+  carbs: number;             // g
+  fat_total: number;         // g
+  fat_saturated: number;     // g
+  fat_mono: number;          // g
+  fat_poly: number;          // g
+  cholesterol: number;       // mg
+  fiber: number;             // g
+  sugar: number;             // g
+  sodium: number;            // mg
+  potassium: number;         // mg
+  calcium: number;           // mg
+  iron: number;              // mg
+  vitamin_c: number;         // mg
+  caffeine: number;          // mg
+  water: number;             // mL
+  alcohol_count: number;     // standard drinks (HealthKit "count")
 }
 
 function parseCSV(content: string): Array<Record<string, string>> {
@@ -136,6 +155,11 @@ function parseMetrics(date: string): DailyMetrics | null {
     weight: [], body_fat: [], lean_mass: [],
     sleep_total: 0, sleep_asleep: 0, sleep_deep: 0,
     sleep_rem: 0, sleep_core: 0, sleep_awake: 0, sleep_inbed: 0,
+    dietary_energy: 0, protein: 0, carbs: 0,
+    fat_total: 0, fat_saturated: 0, fat_mono: 0, fat_poly: 0,
+    cholesterol: 0, fiber: 0, sugar: 0,
+    sodium: 0, potassium: 0, calcium: 0, iron: 0,
+    vitamin_c: 0, caffeine: 0, water: 0, alcohol_count: 0,
   };
 
   const rows = parseCSV(readFileSync(path, "utf-8"));
@@ -206,6 +230,46 @@ function parseMetrics(date: string): DailyMetrics | null {
         (totals[totalKey] as number) = v;
       }
     }
+
+    // Nutrition. Most fields are unit-invariant (g, mg, mL, count); only
+    // Dietary Energy has a kJ/kcal variant matching Active Energy.
+    const de = valVariant(row, [["kcal", "Dietary Energy (kcal)"], ["kJ", "Dietary Energy (kJ)"]]);
+    if (de) totals.dietary_energy += de.tag === "kJ" ? de.value / KJ_PER_KCAL : de.value;
+
+    const protein = val(row, "Protein (g)");
+    if (protein) totals.protein += protein;
+    const carbs = val(row, "Carbohydrates (g)");
+    if (carbs) totals.carbs += carbs;
+    const fat = val(row, "Total Fat (g)");
+    if (fat) totals.fat_total += fat;
+    const fatSat = val(row, "Saturated Fat (g)");
+    if (fatSat) totals.fat_saturated += fatSat;
+    const fatMono = val(row, "Monounsaturated Fat (g)");
+    if (fatMono) totals.fat_mono += fatMono;
+    const fatPoly = val(row, "Polyunsaturated Fat (g)");
+    if (fatPoly) totals.fat_poly += fatPoly;
+    const chol = val(row, "Cholesterol (mg)");
+    if (chol) totals.cholesterol += chol;
+    const fiber = val(row, "Fiber (g)");
+    if (fiber) totals.fiber += fiber;
+    const sugar = val(row, "Sugar (g)");
+    if (sugar) totals.sugar += sugar;
+    const sodium = val(row, "Sodium (mg)");
+    if (sodium) totals.sodium += sodium;
+    const potassium = val(row, "Potassium (mg)");
+    if (potassium) totals.potassium += potassium;
+    const calcium = val(row, "Calcium (mg)");
+    if (calcium) totals.calcium += calcium;
+    const iron = val(row, "Iron (mg)");
+    if (iron) totals.iron += iron;
+    const vitC = val(row, "Vitamin C (mg)");
+    if (vitC) totals.vitamin_c += vitC;
+    const caffeine = val(row, "Caffeine (mg)");
+    if (caffeine) totals.caffeine += caffeine;
+    const water = val(row, "Water (mL)");
+    if (water) totals.water += water;
+    const alc = val(row, "Alcohol Consumption (count)");
+    if (alc) totals.alcohol_count += alc;
   }
 
   return totals;
@@ -268,6 +332,13 @@ function parseWorkouts(date: string): Workout[] {
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 const round2 = (n: number) => Math.round(n * 100) / 100;
+// Round to N decimals; return null if the running total is exactly 0,
+// which for nutrition fields means "nothing logged for that field today".
+const nzRound = (n: number, decimals: number): number | null => {
+  if (n === 0) return null;
+  const m = 10 ** decimals;
+  return Math.round(n * m) / m;
+};
 
 function renderWorkout(w: Workout): Record<string, unknown> {
   const optStr = (n: number | null, decimals = 2): string | null =>
@@ -360,10 +431,34 @@ function formatDailySummary(date: string, metrics: DailyMetrics, workouts: Worko
         stand_hours: Math.round(metrics.stand_hr),
       };
 
+  const nutrition = {
+    ...(UNITS === "metric"
+      ? { dietary_energy_kj: nzRound(metrics.dietary_energy * KJ_PER_KCAL, 0) }
+      : { dietary_energy_kcal: nzRound(metrics.dietary_energy, 0) }),
+    protein_g: nzRound(metrics.protein, 1),
+    carbs_g: nzRound(metrics.carbs, 1),
+    fat_total_g: nzRound(metrics.fat_total, 1),
+    fat_saturated_g: nzRound(metrics.fat_saturated, 1),
+    fat_mono_g: nzRound(metrics.fat_mono, 1),
+    fat_poly_g: nzRound(metrics.fat_poly, 1),
+    cholesterol_mg: nzRound(metrics.cholesterol, 0),
+    fiber_g: nzRound(metrics.fiber, 1),
+    sugar_g: nzRound(metrics.sugar, 1),
+    sodium_mg: nzRound(metrics.sodium, 0),
+    potassium_mg: nzRound(metrics.potassium, 0),
+    calcium_mg: nzRound(metrics.calcium, 0),
+    iron_mg: nzRound(metrics.iron, 1),
+    vitamin_c_mg: nzRound(metrics.vitamin_c, 1),
+    caffeine_mg: nzRound(metrics.caffeine, 0),
+    water_ml: nzRound(metrics.water, 0),
+    alcohol_drinks: nzRound(metrics.alcohol_count, 1),
+  };
+
   return {
     date,
     body,
     activity,
+    nutrition,
     heart,
     sleep: {
       total: fmtDuration(metrics.sleep_total),
